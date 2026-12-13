@@ -1,0 +1,21 @@
+# For repos that use https://pre-commit.com. In their .pre-commit-config.yaml:
+#
+#   - repo: https://github.com/<you>/sethrakmap
+#     rev: v0.1.0
+#     hooks:
+#       - id: sethrakmap        # rebuild the map on every commit
+#       # or: - id: sethrakmap-check   (only fail when it's stale)
+
+- id: sethrakmap
+  name: rebuild repo map
+  entry: sethrakmap build
+  language: python
+  pass_filenames: false
+  always_run: true
+
+- id: sethrakmap-check
+  name: check repo map is current
+  entry: sethrakmap check
+  language: python
+  pass_filenames: false
+  always_run: true

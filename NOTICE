@@ -1,0 +1,10 @@
+sethrakmap
+
+This product includes software from Aider (https://github.com/Aider-AI/aider),
+Copyright Paul Gauthier and Aider contributors, licensed under the Apache License,
+Version 2.0. The included files are in src/sethrakmap/_upstream/ and are modified
+as described in src/sethrakmap/_upstream/README.md and patches/README.md.
+
+The tree-sitter query files in src/sethrakmap/_upstream/queries/ are adapted by
+Aider from the tree-sitter grammar repositories listed in the README.md files in
+those folders, under those repositories' own licenses.

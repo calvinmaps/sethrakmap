@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sethrakmap"
+version = "0.1.0"
+description = "Aider's repo map as a standalone tool and agent skill: a committed, ranked map of a codebase that any coding agent can read and keep current."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "src/sethrakmap/_upstream/LICENSE.txt"]
+requires-python = ">=3.11"
+# Ranges follow the versions Aider pins (see requirements.txt in Aider). Tree-sitter
+# grammar updates can change what the query files match, so widen these on purpose,
+# after running the tests, rather than by accident.
+dependencies = [
+    "grep-ast~=0.9.0",
+    "tree-sitter-language-pack~=0.13.0",
+    "tree-sitter>=0.25,<0.26",
+    "networkx>=3.4",
+    "scipy>=1.16",
+    "numpy>=2.3",
+    "diskcache>=5.6",
+    "pygments>=2.19",
+    "tqdm>=4.67",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+sethrakmap = "sethrakmap.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"sethrakmap._upstream" = ["UPSTREAM.json", "LICENSE.txt", "queries/**/*"]
+"sethrakmap.templates" = ["*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.sethrakmap]
+exclude = ["src/sethrakmap/_upstream/queries/", "tests/fixtures/"]

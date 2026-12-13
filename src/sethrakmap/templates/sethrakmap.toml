@@ -1,0 +1,19 @@
+# Settings for sethrakmap, a standalone version of Aider's repo map.
+# After changing anything here, run `sethrakmap build` and commit the map.
+
+# Where the map is written, relative to the repo root.
+output = "{{output}}"
+
+# Size budget for the generated map, in estimated tokens (characters / 4).
+tokens = 2048
+
+# Glob patterns to leave out, relative to the repo root. Files ignored by git are
+# already left out. Examples: "vendor/**", "**/*_pb2.py", "tests/fixtures/".
+exclude = []
+
+# Paths and identifiers to always rank higher in the committed map.
+focus = []
+idents = []
+
+# Skip files larger than this many KB (minified or generated code).
+max_file_kb = 500
