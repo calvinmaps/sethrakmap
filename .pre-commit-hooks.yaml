@@ -1,6 +1,6 @@
 # For repos that use https://pre-commit.com. In their .pre-commit-config.yaml:
 #
-#   - repo: https://github.com/<you>/sethrakmap
+#   - repo: https://github.com/calvinmaps/sethrakmap
 #     rev: v0.1.0
 #     hooks:
 #       - id: sethrakmap        # rebuild the map on every commit

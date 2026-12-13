@@ -38,7 +38,7 @@ mechanical import rewrite and a short list of patches:
 Python 3.11 or newer.
 
 ```sh
-pip install git+https://github.com/<you>/sethrakmap.git
+pip install git+https://github.com/calvinmaps/sethrakmap.git
 # or, from a checkout:
 pip install -e .
 ```

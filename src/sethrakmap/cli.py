@@ -21,6 +21,8 @@ SKILL_FILES = ("SKILL.md", "reference.md")
 # budget for a map alongside open files, not the larger whole-repo budget.
 SHOW_TOKENS = 1024
 NOTES_TOKEN_LIMIT = 500
+# Not on PyPI, so CI installs from the repo.
+INSTALL_SPEC = "git+https://github.com/calvinmaps/sethrakmap.git"
 
 
 def upstream_info() -> dict:
@@ -258,9 +260,6 @@ def cmd_init(args) -> int:
         print(f"- {line}")
     args.tokens = None
     cmd_build(args)
-    if args.ci and args.install_spec == "sethrakmap":
-        print("note: the CI workflow installs 'sethrakmap' from PyPI. If you haven't published "
-              "it, rerun with --install-spec 'git+https://github.com/<you>/sethrakmap.git'.")
     return 0
 
 
@@ -310,8 +309,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--no-agents-md", action="store_true", help="don't touch AGENTS.md")
     p.add_argument("--no-claude-md", action="store_true", help="don't touch CLAUDE.md")
     p.add_argument("--ci", action="store_true", help="add a GitHub Actions staleness check")
-    p.add_argument("--install-spec", default="sethrakmap",
-                   help="what the CI workflow pip-installs (default: sethrakmap)")
+    p.add_argument("--install-spec", default=INSTALL_SPEC,
+                   help=f"what the CI workflow pip-installs (default: {INSTALL_SPEC})")
     return ap
 
 
