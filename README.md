@@ -58,7 +58,7 @@ sethrakmap init          # add --ci for a GitHub Actions staleness check
 | `.sethrakmap.toml` | settings (budget, excludes, focus) |
 | `AGENTS.md` | a short "Repo map" section between markers, read by most agents |
 | `CLAUDE.md` | `@AGENTS.md`, so Claude Code reads the same instructions |
-| `.claude/skills/repo-map/SKILL.md` | the full agent guide as an [Agent Skill](https://agentskills.io); `--skill-dir` writes it elsewhere too |
+| `.claude/skills/repo-map/` | the agent guide as an [Agent Skill](https://agentskills.io): a short `SKILL.md` and a `reference.md` read only when needed; `--skill-dir` writes it elsewhere too |
 | `.gitignore`, `.gitattributes` | ignore the tag cache; LF endings for the map |
 | `.github/workflows/repo-map.yml` | with `--ci`: fail PRs whose map is stale |
 
@@ -70,11 +70,31 @@ Running `init` again is safe: it updates its own sections and leaves the rest of
 |---|---|
 | `sethrakmap build` | rebuild the Map section of `REPO_MAP.md`, keeping Notes |
 | `sethrakmap check` | exit 1 with a diff if the Map section is stale |
-| `sethrakmap show --focus PATH --ident NAME [--tokens N]` | print a map ranked around a task; writes nothing |
+| `sethrakmap show [--have PATH] [--focus PATH] [--ident NAME] [--lines] [--tokens N]` | print a map ranked around a task (default ~1k tokens); writes nothing |
 | `sethrakmap languages` | list languages whose definitions it can map |
 
 The first build parses every file (about 250 files a second); after that a tag
 cache in `.sethrakmap-cache/` makes rebuilds take about a second.
+
+### How agents are told to use it
+
+Aider gives its model the map automatically. It ranks the map around the files
+already in the chat and leaves those files out. A general agent has to choose to
+read the map, so the instructions are written to keep that cheap:
+
+- **Use the map only when it's the cheapest lookup.** Agents skip it when they
+  already know the file, and search directly when they have a name. They read the
+  short Notes before the Map.
+- **Get focused maps the way Aider does.** `show --have <file>` ranks code around
+  the files the agent already has, leaves those files out, and stays within about
+  1k tokens. `--lines` adds line numbers, so the agent opens a range instead of a
+  whole file.
+- **Load as little as possible.** The `AGENTS.md` section is one paragraph
+  (~150 tokens) and the skill body is ~600 tokens. Settings and troubleshooting
+  live in `reference.md`, which agents open only when needed. `build` warns if
+  Notes grow past ~500 tokens.
+- **Maintain it cheaply.** Agents rebuild once at the end of a structural change,
+  not after each edit, and leave `check` to CI.
 
 ### Keeping it current
 

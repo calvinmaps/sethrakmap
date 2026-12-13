@@ -85,14 +85,23 @@ def build_map(
     tokens: int,
     focus: list[str] | None = None,
     idents: list[str] | None = None,
+    have: list[str] | None = None,
+    line_numbers: bool = False,
     verbose: bool = False,
 ) -> MapResult:
     """Rank `files` (paths relative to root, forward slashes) and render a map.
 
     focus:  paths to rank higher (Aider's "mentioned files").
     idents: identifiers to rank higher (Aider's "mentioned identifiers").
+    have:   files the reader already has open (Aider's "chat files"): what they
+            use and what uses them rank much higher, and they're left out of the
+            output, so the map adds only what the reader hasn't seen.
+    line_numbers: prefix kept lines with their line numbers, so a reader can open
+            just that range. Off for the committed map, where numbers would change
+            on every edit.
     """
     root = os.path.abspath(root)
+    have_set = set(have or [])
     rm = StandaloneRepoMap(
         map_tokens=tokens,
         root=root,
@@ -101,14 +110,35 @@ def build_map(
         verbose=verbose,
         refresh="always",
     )
-    abs_files = [os.path.join(root, f) for f in files]
+    chat = [os.path.join(root, f) for f in files if f in have_set]
+    other = [os.path.join(root, f) for f in files if f not in have_set]
     # Upstream prints a few messages with print(); keep stdout for the map only.
-    with contextlib.redirect_stdout(sys.stderr):
+    with contextlib.redirect_stdout(sys.stderr), _tree_context(line_numbers):
         text = rm.get_ranked_tags_map_uncached(
-            chat_fnames=[],
-            other_fnames=abs_files,
+            chat_fnames=chat,
+            other_fnames=other,
             max_map_tokens=tokens,
             mentioned_fnames=set(focus or []),
             mentioned_idents=set(idents or []),
         )
     return MapResult(text=text or "", files_scanned=len(files))
+
+
+@contextlib.contextmanager
+def _tree_context(line_numbers: bool):
+    """Upstream's render_tree hard-codes line_number=False; swap in a wrapper
+    that turns it on, without copying render_tree out of the vendored code."""
+    if not line_numbers:
+        yield
+        return
+    original = _repomap.TreeContext
+
+    def numbered(*args, **kwargs):
+        kwargs["line_number"] = True
+        return original(*args, **kwargs)
+
+    _repomap.TreeContext = numbered
+    try:
+        yield
+    finally:
+        _repomap.TreeContext = original

@@ -17,20 +17,19 @@ and installs agent instructions into other repos.
 - **Determinism:** `cli.main` re-runs itself with `PYTHONHASHSEED=0` because the
   ranking iterates over sets; tokens are estimated as characters / 4.
 - **`templates/`** holds what `sethrakmap init` writes into other repos (SKILL.md,
-  the AGENTS.md section, config, CI workflow).
+  reference.md, the AGENTS.md section, config, CI workflow). Agents load SKILL.md
+  and the AGENTS.md section often: keep them short.
+- **`show --have`** maps to Aider's chat files (boosted, left out of output);
+  `--lines` swaps in a numbered TreeContext via `engine._tree_context`.
 <!-- sethrakmap:notes:end -->
 
 ## Map
 
 <!-- sethrakmap:map:start -->
-Files ranked by how much the rest of the code depends on them, cut to a budget of about 2048 tokens: 14 of 37 files shown. A `path:` line lists that file's key definitions with bodies left out (`⋮` marks skipped lines); a bare path is a file with no parsed definitions. Built with Aider's repo map (aider 5dc9490, 2026-05-22).
+The 12 most depended-on of 39 files (~2048 tokens; aider 5dc9490, 2026-05-22). `path:` lists definitions, `⋮` marks code left out.
 
 ````text
-CLAUDE.md
-
 src/sethrakmap/__main__.py
-
-src/sethrakmap/_upstream/README.md
 
 src/sethrakmap/_upstream/dump.py:
 ⋮
@@ -144,8 +143,9 @@ src/sethrakmap/cli.py:
 ⋮
 │def generate(root: Path, cfg: config.Config, tokens: int | None = None,
 │             focus: list[str] | None = None, idents: list[str] | None = None,
+│             have: list[str] | None = None, line_numbers: bool = False,
 ⋮
-│def expand_focus(paths: list[str], files: list[str]) -> list[str]:
+│def expand_paths(root: Path, paths: list[str], files: list[str], flag: str) -> list[str]:
 ⋮
 │def map_section(root: Path, cfg: config.Config, verbose=False) -> str:
 ⋮
@@ -220,7 +220,15 @@ src/sethrakmap/engine.py:
 │    tokens: int,
 │    focus: list[str] | None = None,
 │    idents: list[str] | None = None,
+│    have: list[str] | None = None,
+│    line_numbers: bool = False,
 │    verbose: bool = False,
+⋮
+│@contextlib.contextmanager
+│def _tree_context(line_numbers: bool):
+│    """Upstream's render_tree hard-codes line_number=False; swap in a wrapper
+⋮
+│    def numbered(*args, **kwargs):
 ⋮
 
 src/sethrakmap/files.py:
@@ -270,6 +278,14 @@ tests/test_cli.py:
 │def test_build_is_repeatable(repo):
 ⋮
 │def test_show_focus_writes_nothing_and_ranks_focus(repo):
+⋮
+│def test_show_have_leaves_out_open_files_and_adds_neighbours(repo):
+⋮
+│def test_show_have_accepts_absolute_paths_and_folders(repo):
+⋮
+│def test_show_lines_adds_line_numbers_build_does_not(repo):
+⋮
+│def test_long_notes_warn(repo):
 ⋮
 │def test_config_exclude(repo):
 ⋮

@@ -23,9 +23,9 @@ HEADER = (
 DEFAULT_NOTES = """\
 ## Notes
 
-_Hand-written and kept when the map is rebuilt. Use it for what the generated map
-can't show: what the project is for, how the main parts fit together, entry points,
-conventions, and gotchas. Keep it short and update it when those change._
+_Hand-written; kept on rebuild. Replace this with what the map can't show: what the
+project is for, how the main parts fit together, entry points, conventions, traps.
+Agents read it often, so keep it under ~40 lines._
 """
 
 
@@ -48,11 +48,10 @@ def map_block(body: str, tokens: int, scanned: int, upstream: str) -> str:
     # Pick a fence longer than any backtick run in the body.
     longest = max((len(m) for m in re.findall(r"`+", body)), default=0)
     fence = "`" * max(4, longest + 1)
+    # Kept to one line: agents read this on every visit.
     return (
-        f"Files ranked by how much the rest of the code depends on them, cut to a budget of "
-        f"about {tokens} tokens: {shown} of {scanned} files shown. A `path:` line lists that "
-        f"file's key definitions with bodies left out (`⋮` marks skipped lines); a bare path "
-        f"is a file with no parsed definitions. Built with Aider's repo map ({upstream}).\n"
+        f"The {shown} most depended-on of {scanned} files (~{tokens} tokens; {upstream}). "
+        f"`path:` lists definitions, `⋮` marks code left out.\n"
         f"\n{fence}text\n{body.strip(chr(10))}\n{fence}"
     )
 

@@ -16,17 +16,5 @@
 <!-- sethrakmap:agents:start -->
 ## Repo map
 
-`REPO_MAP.md` is a map of this codebase: hand-written Notes on how it fits together,
-then a generated list of the most-depended-on files with their key definitions.
-
-- **Start here.** Read `REPO_MAP.md` before exploring, and use it to pick which files
-  to open. It shows signatures, not behaviour: read the code you change.
-- **Focus it.** `sethrakmap show --focus <path> --ident <name>` prints a map ranked
-  around your task without changing any files.
-- **Keep it current.** When a change adds, removes, renames or re-signs files,
-  classes or functions, run `sethrakmap build`. When it changes how the project
-  fits together, update the Notes section (between the `sethrakmap:notes`
-  markers). Never hand-edit the Map section. Commit `REPO_MAP.md` with the change.
-- **Check it.** `sethrakmap check` fails if the map is stale.
-- **Full guide:** `.claude/skills/repo-map/SKILL.md`.
+`REPO_MAP.md` maps this codebase: short Notes, then key files with their signatures. Use it only to find code you can't locate directly; search first if you have a name. Read its Notes before its Map. To see what connects to files you're working on, run `sethrakmap show --have <file> --lines`. After changes that add, remove, rename or re-sign files, classes or functions, run `sethrakmap build` once at the end and commit `REPO_MAP.md`. Edit only its Notes by hand. Details: `.claude/skills/repo-map/SKILL.md`.
 <!-- sethrakmap:agents:end -->

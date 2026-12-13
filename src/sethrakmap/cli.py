@@ -16,6 +16,11 @@ from . import __version__, config, mapfile
 AGENTS_START = "<!-- sethrakmap:agents:start -->"
 AGENTS_END = "<!-- sethrakmap:agents:end -->"
 DEFAULT_SKILL_DIR = ".claude/skills/repo-map"
+SKILL_FILES = ("SKILL.md", "reference.md")
+# `show` answers a question about part of the code, so it gets Aider's default
+# budget for a map alongside open files, not the larger whole-repo budget.
+SHOW_TOKENS = 1024
+NOTES_TOKEN_LIMIT = 500
 
 
 def upstream_info() -> dict:
@@ -57,6 +62,7 @@ def find_root(start: str | None) -> Path:
 
 def generate(root: Path, cfg: config.Config, tokens: int | None = None,
              focus: list[str] | None = None, idents: list[str] | None = None,
+             have: list[str] | None = None, line_numbers: bool = False,
              verbose: bool = False):
     from .engine import build_map  # heavy imports: tree-sitter, networkx
     from .files import discover
@@ -64,25 +70,35 @@ def generate(root: Path, cfg: config.Config, tokens: int | None = None,
     files = discover(root, cfg.output, cfg.exclude, cfg.max_file_kb)
     if not files:
         raise SystemExit(f"no files to map under {root} (all excluded, or ignored by git?)")
-    focus_files = expand_focus(focus if focus is not None else cfg.focus, files)
     return build_map(
         str(root), files, tokens or cfg.tokens,
-        focus=focus_files,
+        focus=expand_paths(root, focus if focus is not None else cfg.focus, files, "--focus"),
         idents=idents if idents is not None else cfg.idents,
+        have=expand_paths(root, have or [], files, "--have"),
+        line_numbers=line_numbers,
         verbose=verbose,
     )
 
 
-def expand_focus(paths: list[str], files: list[str]) -> list[str]:
-    """Turn focus paths (files or folders) into the mapped files they cover."""
+def expand_paths(root: Path, paths: list[str], files: list[str], flag: str) -> list[str]:
+    """Turn files or folders (relative to root, or absolute under it) into the
+    mapped files they cover."""
     out = []
-    for p in paths:
-        p = p.replace("\\", "/").strip("/")
-        if p.startswith("./"):
-            p = p[2:]
-        hits = [f for f in files if f == p or f.startswith(p + "/")]
+    for raw in paths:
+        p = Path(raw)
+        if p.is_absolute():
+            try:
+                p = p.resolve().relative_to(root)
+            except ValueError:
+                print(f"warning: {flag} {raw} is outside {root}", file=sys.stderr)
+                continue
+        rel = p.as_posix().strip("/")
+        if rel.startswith("./"):
+            rel = rel[2:]
+        rel = "" if rel == "." else rel
+        hits = [f for f in files if not rel or f == rel or f.startswith(rel + "/")]
         if not hits:
-            print(f"warning: --focus {p} matches no mapped file", file=sys.stderr)
+            print(f"warning: {flag} {raw} matches no mapped file", file=sys.stderr)
         out.extend(hits)
     return out
 
@@ -106,6 +122,9 @@ def cmd_build(args) -> int:
     if existing and notes is None:
         print(f"warning: no Notes markers in {cfg.output}; starting a fresh Notes section",
               file=sys.stderr)
+    if notes and len(notes) / 4 > NOTES_TOKEN_LIMIT:
+        print(f"warning: the Notes section is about {len(notes) // 4} tokens; agents read it "
+              f"often, so keep it under {NOTES_TOKEN_LIMIT}", file=sys.stderr)
     new = mapfile.compose(map_section(root, cfg, args.verbose), notes)
     if new == existing:
         print(f"{cfg.output} is up to date")
@@ -143,9 +162,12 @@ def cmd_check(args) -> int:
 def cmd_show(args) -> int:
     root = find_root(args.root)
     cfg = config.load(root)
-    result = generate(root, cfg, tokens=args.tokens,
+    result = generate(root, cfg, tokens=args.tokens or SHOW_TOKENS,
                       focus=args.focus or None, idents=args.ident or None,
+                      have=args.have, line_numbers=args.lines,
                       verbose=args.verbose)
+    if not result.text.strip():
+        print("(nothing new to show: everything related is already in --have)")
     sys.stdout.write(result.text)
     return 0
 
@@ -205,13 +227,14 @@ def cmd_init(args) -> int:
 
     skill_dirs = [] if args.no_skill else (args.skill_dir or [DEFAULT_SKILL_DIR])
     for d in skill_dirs:
-        write_text(root / d / "SKILL.md", template("SKILL.md", output=output))
-        did.append(f"wrote {d}/SKILL.md")
+        for name in SKILL_FILES:
+            write_text(root / d / name, template(name, output=output))
+        did.append(f"wrote {d}/ ({', '.join(SKILL_FILES)})")
 
     if not args.no_agents_md:
-        guide = (f"- **Full guide:** `{skill_dirs[0]}/SKILL.md`." if skill_dirs else "")
+        guide = (f"Details: `{skill_dirs[0]}/SKILL.md`." if skill_dirs else "")
         block = template("agents_section.md", output=output, guide_line=guide)
-        block = block.replace("\n\n" + AGENTS_END, "\n" + AGENTS_END)  # empty guide line
+        block = block.replace(" \n" + AGENTS_END, "\n" + AGENTS_END)  # no guide sentence
         agents = root / "AGENTS.md"
         old = agents.read_text(encoding="utf-8") if agents.exists() else ""
         new = upsert_block(old, block, AGENTS_START, AGENTS_END)
@@ -267,11 +290,16 @@ def parser() -> argparse.ArgumentParser:
     add("check", cmd_check, "Exit 1 if the committed map is out of date.")
 
     p = add("show", cmd_show, "Print a map ranked around some files or names; writes nothing.")
+    p.add_argument("--have", action="append", metavar="PATH",
+                   help="file or folder you already have open: rank what it connects to "
+                        "and leave it out of the output (repeatable)")
+    p.add_argument("--lines", action="store_true",
+                   help="prefix lines with line numbers, to open just that range")
     p.add_argument("--focus", action="append", metavar="PATH",
                    help="file or folder to rank higher (repeatable)")
     p.add_argument("--ident", action="append", metavar="NAME",
                    help="identifier to rank higher (repeatable)")
-    p.add_argument("--tokens", type=int, help="token budget (default: the configured one)")
+    p.add_argument("--tokens", type=int, help=f"token budget (default {SHOW_TOKENS})")
 
     add("languages", cmd_languages, "List the languages whose definitions can be mapped.")
 

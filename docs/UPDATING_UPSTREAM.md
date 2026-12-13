@@ -53,7 +53,10 @@ Then commit with a message naming the Aider commit, for example
   or write a shim `_upstream/X.py` and add its name to `SHIMS`.
 - **`RepoMap`'s interface changed.** If `engine.py` breaks (a constructor
   argument renamed, a method that `StandaloneRepoMap` overrides moved), adapt
-  `engine.py`, not the vendored file.
+  `engine.py`, not the vendored file. `engine.py` also swaps two module-level
+  names in `_upstream/repomap.py`: `tqdm` (to silence the progress bar) and
+  `TreeContext` (for `show --lines`). If upstream stops importing either by that
+  name, the tests for quiet output and line numbers will catch it.
 - **Dependency changes.** Compare Aider's `requirements.txt` pins for
   `grep-ast`, `tree-sitter`, `tree-sitter-language-pack` and `networkx` with
   `pyproject.toml`, and move ours to match after the tests pass.

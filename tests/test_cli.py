@@ -73,7 +73,7 @@ def test_check_detects_stale_map(repo):
 
 def test_check_ignores_notes_edits(repo):
     run(repo, "build")
-    text = read_map(repo).replace("Keep it short", "Keep it very short")
+    text = read_map(repo).replace("Agents read it often", "Agents read it a lot")
     (repo / "REPO_MAP.md").write_text(text, encoding="utf-8")
     assert run(repo, "check").returncode == 0
 
@@ -90,6 +90,35 @@ def test_show_focus_writes_nothing_and_ranks_focus(repo):
     res = run(repo, "show", "--focus", "web/client.js", "--tokens", "64")
     assert "web/client.js" in res.stdout
     assert not (repo / "REPO_MAP.md").exists()
+
+
+def test_show_have_leaves_out_open_files_and_adds_neighbours(repo):
+    out = run(repo, "show", "--have", "app/cli.py").stdout
+    assert "app/cli.py" not in out
+    # cli.py uses BillingService and Customer, so their files rank in.
+    assert "app/services/billing.py:" in out
+    assert "app/models.py:" in out
+
+
+def test_show_have_accepts_absolute_paths_and_folders(repo):
+    out = run(repo, "show", "--have", str(repo / "app")).stdout
+    assert "app/" not in out
+    out = run(repo, "show", "--have", str(repo)).stdout
+    assert "nothing new to show" in out
+
+
+def test_show_lines_adds_line_numbers_build_does_not(repo):
+    out = run(repo, "show", "--lines").stdout
+    assert any(line.lstrip().startswith("4│class BillingService") for line in out.splitlines())
+    run(repo, "build")
+    assert "4│" not in read_map(repo)
+
+
+def test_long_notes_warn(repo):
+    run(repo, "build")
+    text = read_map(repo).replace("Agents read it often", "x " * 1500)
+    (repo / "REPO_MAP.md").write_text(text, encoding="utf-8")
+    assert "keep it under" in run(repo, "build").stderr
 
 
 def test_config_exclude(repo):
@@ -123,9 +152,10 @@ def test_init_sets_up_agents_and_is_idempotent(repo):
     assert "sethrakmap build" in agents
     assert ".claude/skills/repo-map/SKILL.md" in agents
 
-    skill = (repo / ".claude" / "skills" / "repo-map" / "SKILL.md").read_text()
+    skill_dir = repo / ".claude" / "skills" / "repo-map"
+    skill = (skill_dir / "SKILL.md").read_text()
     assert skill.startswith("---\nname: repo-map\n")
-    assert "{{" not in skill
+    assert "{{" not in skill + (skill_dir / "reference.md").read_text()
 
     assert (repo / "CLAUDE.md").read_text().strip() == "@AGENTS.md"
     assert (repo / ".gitignore").read_text().count(".sethrakmap-cache/") == 1
