@@ -62,16 +62,22 @@ def find_root(start: str | None) -> Path:
         return Path.cwd()
 
 
-def generate(root: Path, cfg: config.Config, tokens: int | None = None,
-             focus: list[str] | None = None, idents: list[str] | None = None,
-             have: list[str] | None = None, line_numbers: bool = False,
-             verbose: bool = False):
-    from .engine import build_map  # heavy imports: tree-sitter, networkx
+def mapped_files(root: Path, cfg: config.Config) -> list[str]:
     from .files import discover
 
     files = discover(root, cfg.output, cfg.exclude, cfg.max_file_kb)
     if not files:
         raise SystemExit(f"no files to map under {root} (all excluded, or ignored by git?)")
+    return files
+
+
+def generate(root: Path, cfg: config.Config, tokens: int | None = None,
+             focus: list[str] | None = None, idents: list[str] | None = None,
+             have: list[str] | None = None, line_numbers: bool = False,
+             verbose: bool = False):
+    from .engine import build_map  # heavy imports: tree-sitter, networkx
+
+    files = mapped_files(root, cfg)
     return build_map(
         str(root), files, tokens or cfg.tokens,
         focus=expand_paths(root, focus if focus is not None else cfg.focus, files, "--focus"),
@@ -171,6 +177,33 @@ def cmd_show(args) -> int:
     if not result.text.strip():
         print("(nothing new to show: everything related is already in --have)")
     sys.stdout.write(result.text)
+    return 0
+
+
+def some(items: list[str], limit: int) -> str:
+    more = f", and {len(items) - limit} more" if len(items) > limit else ""
+    return ", ".join(items[:limit]) + more
+
+
+def cmd_refs(args) -> int:
+    from .engine import find_refs
+
+    root = find_root(args.root)
+    cfg = config.load(root)
+    res = find_refs(str(root), mapped_files(root, cfg), args.name,
+                    args.tokens or SHOW_TOKENS, verbose=args.verbose)
+    defined = some([f"{path}:{line}" for path, line in res.definitions], 5) or "not in the map"
+    if not res.references:
+        print(f"{args.name}: no references recorded. Defined: {defined}\n"
+              "Many languages record only calls; use a text search for other uses.")
+        return 0
+    count, nfiles = sum(res.references.values()), len(res.references)
+    print(f"{args.name}: referenced on {count} line{'s' * (count != 1)} in {nfiles} "
+          f"file{'s' * (nfiles != 1)} (matched by name). Defined: {defined}")
+    sys.stdout.write(res.text)
+    if res.omitted:
+        left = some([f"{path} ({n})" for path, n in res.omitted.items()], 20)
+        print(f"\nleft out to fit --tokens: {left}")
     return 0
 
 
@@ -298,6 +331,11 @@ def parser() -> argparse.ArgumentParser:
                    help="file or folder to rank higher (repeatable)")
     p.add_argument("--ident", action="append", metavar="NAME",
                    help="identifier to rank higher (repeatable)")
+    p.add_argument("--tokens", type=int, help=f"token budget (default {SHOW_TOKENS})")
+
+    p = add("refs", cmd_refs, "Print where a name is referenced (mostly calls), inside the "
+                              "enclosing functions; writes nothing.")
+    p.add_argument("name", help="bare function, method or class name, such as save")
     p.add_argument("--tokens", type=int, help=f"token budget (default {SHOW_TOKENS})")
 
     add("languages", cmd_languages, "List the languages whose definitions can be mapped.")

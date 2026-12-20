@@ -21,16 +21,16 @@ and installs agent instructions into other repos.
   and the AGENTS.md section often: keep them short.
 - **`show --have`** maps to Aider's chat files (boosted, left out of output);
   `--lines` swaps in a numbered TreeContext via `engine._tree_context`.
+- **`refs`** (`engine.find_refs`) reads the same cached tags as the map but never
+  affects ranking or REPO_MAP.md. It matches by name only.
 <!-- sethrakmap:notes:end -->
 
 ## Map
 
 <!-- sethrakmap:map:start -->
-The 12 most depended-on of 39 files (~2048 tokens; aider 5dc9490, 2026-05-22). `path:` lists definitions, `⋮` marks code left out.
+The 11 most depended-on of 39 files (~2048 tokens; aider 5dc9490, 2026-05-22). `path:` lists definitions, `⋮` marks code left out.
 
 ````text
-src/sethrakmap/__main__.py
-
 src/sethrakmap/_upstream/dump.py:
 ⋮
 │def dump(*vals):
@@ -141,6 +141,8 @@ src/sethrakmap/cli.py:
 ⋮
 │def find_root(start: str | None) -> Path:
 ⋮
+│def mapped_files(root: Path, cfg: config.Config) -> list[str]:
+⋮
 │def generate(root: Path, cfg: config.Config, tokens: int | None = None,
 │             focus: list[str] | None = None, idents: list[str] | None = None,
 │             have: list[str] | None = None, line_numbers: bool = False,
@@ -154,6 +156,10 @@ src/sethrakmap/cli.py:
 │def cmd_check(args) -> int:
 ⋮
 │def cmd_show(args) -> int:
+⋮
+│def some(items: list[str], limit: int) -> str:
+⋮
+│def cmd_refs(args) -> int:
 ⋮
 │def cmd_languages(args) -> int:
 ⋮
@@ -211,6 +217,8 @@ src/sethrakmap/engine.py:
 │
 │    def get_rel_fname(self, fname):
 ⋮
+│def _repo_map(root: str, tokens: int, verbose: bool) -> StandaloneRepoMap:
+⋮
 │@dataclass
 │class MapResult:
 ⋮
@@ -225,10 +233,18 @@ src/sethrakmap/engine.py:
 │    verbose: bool = False,
 ⋮
 │@contextlib.contextmanager
-│def _tree_context(line_numbers: bool):
-│    """Upstream's render_tree hard-codes line_number=False; swap in a wrapper
+│def _tree_context(**options):
+│    """Upstream's render_tree hard-codes its TreeContext options; swap in a wrapper
 ⋮
-│    def numbered(*args, **kwargs):
+│    def wrapped(*args, **kwargs):
+⋮
+│@dataclass
+│class RefsResult:
+⋮
+│def find_refs(
+│    root: str, files: list[str], name: str, tokens: int, verbose: bool = False
+⋮
+│def _name_lines(code: str, path: str, name: str) -> set[int]:
 ⋮
 
 src/sethrakmap/files.py:
@@ -262,20 +278,9 @@ tests/test_cli.py:
 ⋮
 │def run(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
 ⋮
-│@pytest.fixture
-│def repo(tmp_path: Path) -> Path:
-⋮
 │def read_map(repo: Path) -> str:
 ⋮
-│def test_build_writes_map_with_definitions(repo):
-⋮
 │def test_rebuild_keeps_notes(repo):
-⋮
-│def test_check_detects_stale_map(repo):
-⋮
-│def test_check_ignores_notes_edits(repo):
-⋮
-│def test_build_is_repeatable(repo):
 ⋮
 │def test_show_focus_writes_nothing_and_ranks_focus(repo):
 ⋮
@@ -284,6 +289,16 @@ tests/test_cli.py:
 │def test_show_have_accepts_absolute_paths_and_folders(repo):
 ⋮
 │def test_show_lines_adds_line_numbers_build_does_not(repo):
+⋮
+│def test_refs_shows_callers_in_context(repo):
+⋮
+│def test_refs_finds_lines_when_the_language_has_no_reference_query(repo):
+⋮
+│def test_refs_respects_budget_and_reports_the_rest(repo):
+⋮
+│def test_refs_unknown_name(repo):
+⋮
+│def test_refs_leaves_the_map_unchanged(repo):
 ⋮
 │def test_long_notes_warn(repo):
 ⋮

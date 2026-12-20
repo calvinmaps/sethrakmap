@@ -71,6 +71,7 @@ Running `init` again is safe: it updates its own sections and leaves the rest of
 | `sethrakmap build` | rebuild the Map section of `REPO_MAP.md`, keeping Notes |
 | `sethrakmap check` | exit 1 with a diff if the Map section is stale |
 | `sethrakmap show [--have PATH] [--focus PATH] [--ident NAME] [--lines] [--tokens N]` | print a map ranked around a task (default ~1k tokens); writes nothing |
+| `sethrakmap refs NAME [--tokens N]` | print where a name is referenced (mostly calls), each inside its enclosing function; matched by name, not a true call graph; writes nothing |
 | `sethrakmap languages` | list languages whose definitions it can map |
 
 The first build parses every file (about 250 files a second); after that a tag
@@ -90,7 +91,7 @@ read the map, so the instructions are written to keep that cheap:
   1k tokens. `--lines` adds line numbers, so the agent opens a range instead of a
   whole file.
 - **Load as little as possible.** The `AGENTS.md` section is one paragraph
-  (~150 tokens) and the skill body is ~600 tokens. Settings and troubleshooting
+  (~150 tokens) and the skill body is ~700 tokens. Settings and troubleshooting
   live in `reference.md`, which agents open only when needed. `build` warns if
   Notes grow past ~500 tokens.
 - **Maintain it cheaply.** Agents rebuild once at the end of a structural change,

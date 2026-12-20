@@ -56,7 +56,9 @@ Then commit with a message naming the Aider commit, for example
   `engine.py`, not the vendored file. `engine.py` also swaps two module-level
   names in `_upstream/repomap.py`: `tqdm` (to silence the progress bar) and
   `TreeContext` (for `show --lines`). If upstream stops importing either by that
-  name, the tests for quiet output and line numbers will catch it.
+  name, the tests for quiet output and line numbers will catch it. `find_refs`
+  also reads Aider's `Tag` records (`name`, `kind`, `line`, with line -1 meaning
+  "position unknown"); the `test_refs_*` tests cover that.
 - **Dependency changes.** Compare Aider's `requirements.txt` pins for
   `grep-ast`, `tree-sitter`, `tree-sitter-language-pack` and `networkx` with
   `pyproject.toml`, and move ours to match after the tests pass.

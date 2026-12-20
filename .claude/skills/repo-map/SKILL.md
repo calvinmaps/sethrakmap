@@ -1,6 +1,6 @@
 ---
 name: repo-map
-description: Locate code in this repo cheaply with its repo map (REPO_MAP.md and `sethrakmap show`), and refresh the map after structural changes. Use when you need code whose location you don't know, or when finishing a change that added, removed, renamed or re-signed files, classes or functions.
+description: Locate code in this repo cheaply with its repo map (REPO_MAP.md, `sethrakmap show` and `sethrakmap refs`), and refresh the map after structural changes. Use when you need code whose location you don't know, need a function's callers, or when finishing a change that added, removed, renamed or re-signed files, classes or functions.
 ---
 
 # Repo map
@@ -11,10 +11,11 @@ The map saves you exploring. Spend tokens on it only when it's the cheapest way 
 
 1. **You know the file** (named by the user, in a stack trace, obvious from the task): open it. Skip the map.
 2. **You have a distinctive name or string**: search for it. That's cheaper than any map.
-3. **You need to know what connects to the files you're working on**:
+3. **You need the callers of a function, method or class**: `sethrakmap refs <name>` prints each call with its line number inside the enclosing function. It matches by name only (every `save` counts) and mostly sees calls, not imports or type hints. Before renaming or deleting something, also do a text search, or use your language server's find-references if you have one.
+4. **You need to know what connects to the files you're working on**:
    `sethrakmap show --have <file> [--have <file>] --lines`
    This ranks the code those files use and are used by, leaves out the files you already have, and prints line numbers.
-4. **You don't know where anything is**: read the Notes section at the top of `REPO_MAP.md`. Read the Map section below it only if Notes doesn't point you to the right files.
+5. **You don't know where anything is**: read the Notes section at the top of `REPO_MAP.md`. Read the Map section below it only if Notes doesn't point you to the right files.
 
 Add `--ident <name>` or `--focus <path>` to `show` to steer it. The default budget is 1024 tokens; `--tokens 512` is often enough.
 
