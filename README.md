@@ -64,6 +64,29 @@ sethrakmap init          # add --ci for a GitHub Actions staleness check
 
 Running `init` again is safe: it updates its own sections and leaves the rest of each file alone.
 
+## Upgrading
+
+```sh
+pip install --upgrade git+https://github.com/calvinmaps/sethrakmap.git
+sethrakmap --version
+```
+
+Then, in each repo that uses it, run `init` again with **the same options as the
+first time**, and commit the changed files:
+
+```sh
+sethrakmap init
+# for example, if opencode has its own copy of the skill:
+sethrakmap init --skill-dir .claude/skills/repo-map --skill-dir .opencode/skills/repo-map
+```
+
+This refreshes the agent instructions and rebuilds the map; Notes and settings are
+kept. A skill folder you don't name keeps its old version. Agents can do all of
+this themselves: the steps are also in each repo's `reference.md`.
+
+If pip keeps the old version (the version number didn't change between two
+commits), add `--force-reinstall --no-deps`.
+
 ## Use it
 
 | Command | What it does |

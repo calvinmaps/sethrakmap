@@ -60,6 +60,25 @@ After changing them, run `sethrakmap build` and commit both files.
 
 Files ignored by git are never mapped. Untracked files that aren't ignored are.
 
+## Upgrading sethrakmap
+
+Do this when the user asks for it, not as part of other work.
+
+1. Find every copy of this skill in the repo: look for `repo-map/SKILL.md`,
+   including in hidden folders such as `.claude/` and `.opencode/`.
+2. `pip install --upgrade git+https://github.com/calvinmaps/sethrakmap.git`, then
+   `sethrakmap --version`. If pip keeps the old version, add
+   `--force-reinstall --no-deps`.
+3. Run `sethrakmap init` with one `--skill-dir <folder>` for each copy found, for
+   example `--skill-dir .claude/skills/repo-map --skill-dir .opencode/skills/repo-map`.
+   A copy you don't name stays on the old version. Add `--ci` if
+   `.github/workflows/repo-map.yml` exists; it rewrites that file, so restore any
+   local changes to it.
+4. Review the diff. `init` refreshes the skill files, the repo map section of
+   `AGENTS.md` and the Map section of `REPO_MAP.md`. It keeps Notes and settings.
+5. Commit the changed files together, and tell the user that agents need a new
+   session to see the new instructions.
+
 ## Speed
 
 The first run in a fresh clone parses every file, at roughly 250 files a second.
@@ -77,4 +96,5 @@ for a first look.
 - **Merge conflict in `REPO_MAP.md`**: if both sides changed Notes, merge them by
   hand. For the Map section, take either side. Then run `sethrakmap build`.
 - **`check` fails in CI**: someone committed code without rebuilding. Run
-  `sethrakmap build` and commit.
+  `sethrakmap build` and commit. If it passes locally, CI probably installed a
+  newer sethrakmap: upgrade as above.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sethrakmap"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Aider's repo map as a standalone tool and agent skill: a committed, ranked map of a codebase that any coding agent can read and keep current."
 readme = "README.md"
 license = "Apache-2.0"
@@ -30,6 +30,9 @@ dev = ["pytest>=8"]
 
 [project.scripts]
 sethrakmap = "sethrakmap.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "sethrakmap.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
