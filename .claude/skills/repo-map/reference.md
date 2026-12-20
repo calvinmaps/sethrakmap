@@ -19,6 +19,7 @@ more, but output is printed in path order.
 | Command | What it does |
 |---|---|
 | `sethrakmap show [options]` | print a map; writes nothing |
+| `sethrakmap refs NAME [--tokens N]` | print where a name is referenced, inside the enclosing functions; writes nothing |
 | `sethrakmap build [--tokens N]` | rebuild the Map section (Notes are kept); prints "up to date" if nothing changed |
 | `sethrakmap check` | exit 1 if the Map section is stale (for CI) |
 | `sethrakmap languages` | languages whose definitions can be mapped |
@@ -34,6 +35,16 @@ more, but output is printed in path order.
 | `--tokens N` | budget (default 1024) |
 
 All options repeat. Paths may be relative to the repo root, or absolute.
+
+`refs` is not a call graph:
+
+- It matches the bare name, so same-named methods of different classes are mixed
+  together. "Defined:" lists every definition, which shows when a name is ambiguous.
+- What counts as a reference depends on the language. Many record only calls, so
+  imports, type hints and functions passed as values can be missing.
+- In languages that record none (C and C++, for example), it lists every use of the
+  name as an identifier, leaving out comments and strings.
+- Files that don't fit the budget (default 1024) are listed with counts at the end.
 
 ## Settings
 

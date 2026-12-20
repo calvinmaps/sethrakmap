@@ -114,6 +114,57 @@ def test_show_lines_adds_line_numbers_build_does_not(repo):
     assert "4│" not in read_map(repo)
 
 
+def test_refs_shows_callers_in_context(repo):
+    cli = repo / "app" / "cli.py"
+    cli.write_text(cli.read_text() + "\n\n# create_invoice in a comment\nX = 'create_invoice'\n")
+    out = run(repo, "refs", "create_invoice").stdout
+    assert "referenced on 1 line in 1 file" in out
+    assert "app/services/billing.py:8" in out  # where it's defined
+    assert "app/cli.py:\n" in out
+    assert "5│def main() -> None:" in out  # the caller
+    assert "7│    invoice = service.create_invoice(" in out
+    assert "in a comment" not in out and "X = " not in out
+    assert not (repo / "REPO_MAP.md").exists()
+
+
+def test_refs_finds_lines_when_the_language_has_no_reference_query(repo):
+    (repo / "mesh.cpp").write_text(
+        "int weld(int a) {\n  return a;\n}\n\n// weld in a comment\n"
+        "int build(int b) {\n  int c = b;\n  int d = c;\n  return weld(d);\n}\n"
+    )
+    out = run(repo, "refs", "weld").stdout
+    assert "referenced on 1 line in 1 file" in out
+    assert "Defined: mesh.cpp:1" in out
+    assert "6│int build(int b) {" in out
+    assert "9│  return weld(d);" in out
+    assert "in a comment" not in out
+
+
+def test_refs_respects_budget_and_reports_the_rest(repo):
+    calls = "".join(f"def f{i}():\n    x = {i}\n    y = x\n    touch(y)\n\n\n" for i in range(60))
+    (repo / "many.py").write_text(calls)
+    (repo / "other.py").write_text("def g():\n    touch(1)\n")
+    out = run(repo, "refs", "touch", "--tokens", "200").stdout
+    assert "referenced on 61 lines in 2 files" in out
+    assert "left out to fit --tokens: many.py (" in out
+    assert len(out) / 4 < 300
+
+
+def test_refs_unknown_name(repo):
+    out = run(repo, "refs", "no_such_name").stdout
+    assert "no references recorded" in out
+    assert "not in the map" in out
+
+
+def test_refs_leaves_the_map_unchanged(repo):
+    run(repo, "build")
+    before = read_map(repo)
+    run(repo, "refs", "Invoice")
+    assert run(repo, "check").returncode == 0
+    assert "up to date" in run(repo, "build").stdout
+    assert read_map(repo) == before
+
+
 def test_long_notes_warn(repo):
     run(repo, "build")
     text = read_map(repo).replace("Agents read it often", "x " * 1500)

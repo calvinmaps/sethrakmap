@@ -15,6 +15,8 @@ from dataclasses import dataclass
 
 from functools import partial
 
+from pygments.lexers import guess_lexer_for_filename
+from pygments.token import Token
 from tqdm import tqdm
 
 from ._upstream import repomap as _repomap
@@ -73,6 +75,17 @@ class StandaloneRepoMap(RepoMap):
         return super().get_rel_fname(fname).replace(os.sep, "/")
 
 
+def _repo_map(root: str, tokens: int, verbose: bool) -> StandaloneRepoMap:
+    return StandaloneRepoMap(
+        map_tokens=tokens,
+        root=root,
+        main_model=CharTokenModel(),
+        io=StderrIO(verbose),
+        verbose=verbose,
+        refresh="always",
+    )
+
+
 @dataclass
 class MapResult:
     text: str
@@ -102,18 +115,12 @@ def build_map(
     """
     root = os.path.abspath(root)
     have_set = set(have or [])
-    rm = StandaloneRepoMap(
-        map_tokens=tokens,
-        root=root,
-        main_model=CharTokenModel(),
-        io=StderrIO(verbose),
-        verbose=verbose,
-        refresh="always",
-    )
+    rm = _repo_map(root, tokens, verbose)
     chat = [os.path.join(root, f) for f in files if f in have_set]
     other = [os.path.join(root, f) for f in files if f not in have_set]
     # Upstream prints a few messages with print(); keep stdout for the map only.
-    with contextlib.redirect_stdout(sys.stderr), _tree_context(line_numbers):
+    options = {"line_number": True} if line_numbers else {}
+    with contextlib.redirect_stdout(sys.stderr), _tree_context(**options):
         text = rm.get_ranked_tags_map_uncached(
             chat_fnames=chat,
             other_fnames=other,
@@ -125,20 +132,93 @@ def build_map(
 
 
 @contextlib.contextmanager
-def _tree_context(line_numbers: bool):
-    """Upstream's render_tree hard-codes line_number=False; swap in a wrapper
-    that turns it on, without copying render_tree out of the vendored code."""
-    if not line_numbers:
-        yield
-        return
+def _tree_context(**options):
+    """Upstream's render_tree hard-codes its TreeContext options; swap in a wrapper
+    that overrides some, without copying render_tree out of the vendored code."""
     original = _repomap.TreeContext
 
-    def numbered(*args, **kwargs):
-        kwargs["line_number"] = True
-        return original(*args, **kwargs)
+    def wrapped(*args, **kwargs):
+        return original(*args, **{**kwargs, **options})
 
-    _repomap.TreeContext = numbered
+    _repomap.TreeContext = wrapped
     try:
         yield
     finally:
         _repomap.TreeContext = original
+
+
+@dataclass
+class RefsResult:
+    text: str  # rendered references, cut to the token budget
+    definitions: list[tuple[str, int]]  # (path, 1-based line)
+    references: dict[str, int]  # path -> number of lines that refer to the name
+    omitted: dict[str, int]  # path -> lines left out of text to fit the budget
+
+
+def find_refs(
+    root: str, files: list[str], name: str, tokens: int, verbose: bool = False
+) -> RefsResult:
+    """Find where `name` is referenced and show each place inside its enclosing scopes.
+
+    Reads the same cached tags as build_map. Matching is by name only, and what
+    counts as a reference is up to each language's tag query (often just calls).
+    """
+    root = os.path.abspath(root)
+    rm = _repo_map(root, tokens, verbose)
+    definitions: list[tuple[str, int]] = []
+    ref_lines: dict[str, list[int]] = {}
+    blocks: list[str] = []
+    omitted: dict[str, int] = {}
+    used = 0.0
+
+    # header_max=1: name each enclosing scope by its first line, without docstrings.
+    with contextlib.redirect_stdout(sys.stderr), _tree_context(line_number=True, header_max=1):
+        for rel in files:
+            path = os.path.join(root, rel)
+            tags = [t for t in rm.get_tags(path, rel) if t.name == name]
+            defs = {t.line for t in tags if t.kind == "def"}
+            definitions += [(rel, line + 1) for line in sorted(defs)]
+            refs = {t.line for t in tags if t.kind == "ref"}
+            if -1 in refs:
+                # Upstream's fallback for languages without reference queries
+                # records names but not where they are.
+                refs = _name_lines(rm.io.read_text(path) or "", path, name)
+            lines = sorted(refs - defs)
+            if lines:
+                ref_lines[rel] = lines
+
+        for rel, lines in ref_lines.items():
+            # Halve a file's references until it fits; report the rest as omitted.
+            keep = len(lines)
+            while keep:
+                body = rm.render_tree(os.path.join(root, rel), rel, lines[:keep])
+                body = "\n".join(line[:120] for line in body.splitlines())
+                block = f"\n{rel}:\n{body}\n"
+                cost = rm.main_model.token_count(block)
+                if used + cost <= tokens:
+                    blocks.append(block)
+                    used += cost
+                    break
+                keep //= 2
+            if keep < len(lines):
+                omitted[rel] = len(lines) - keep
+
+    return RefsResult(
+        text="".join(blocks),
+        definitions=definitions,
+        references={rel: len(lines) for rel, lines in ref_lines.items()},
+        omitted=omitted,
+    )
+
+
+def _name_lines(code: str, path: str, name: str) -> set[int]:
+    """0-based lines where `name` is an identifier, skipping comments and strings."""
+    try:
+        lexer = guess_lexer_for_filename(path, code)
+    except Exception:  # same fallback upstream uses for its own lexing
+        return set()
+    return {
+        code.count("\n", 0, pos)
+        for pos, kind, value in lexer.get_tokens_unprocessed(code)
+        if kind in Token.Name and value == name
+    }
