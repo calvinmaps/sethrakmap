@@ -11,6 +11,10 @@
 - **Templates in `src/sethrakmap/templates/` are what other repos receive** from
   `sethrakmap init`. Agents in those repos follow `SKILL.md` literally; keep it
   accurate when commands or settings change.
+- **Raise `__version__` in `src/sethrakmap/__init__.py`** in any change that users
+  or their agents would notice (commands, output, templates, dependencies).
+  Otherwise `pip install --upgrade` keeps the old copy. If upgrading needs a new
+  step, update "Upgrading" in both `README.md` and `templates/reference.md`.
 - Tests: `pytest` (use the `.venv` if present). Run them after any change.
 
 <!-- sethrakmap:agents:start -->
